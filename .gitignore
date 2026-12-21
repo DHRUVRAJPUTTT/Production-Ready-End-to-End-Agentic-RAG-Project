@@ -1,0 +1,49 @@
+# Environment variables & secrets (NEVER commit)
+.env
+.env.*
+*.env
+.secrets/
+secrets.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*credentials*.json
+*service_account*.json
+*api_key*
+
+# Python virtual environments
+venv/
+.venv/
+env/
+ENV/
+.python-version
+
+# Python cache & build artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+build/
+dist/
+
+# Jupyter Notebook checkpoints
+.ipynb_checkpoints/
+*/.ipynb_checkpoints/
+
+# Local vector stores & databases
+*.db
+*.sqlite
+*.sqlite3
+chroma_db/
+faiss_index/
+
+# OS & IDE files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
