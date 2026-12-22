@@ -1,13 +1,45 @@
+# =====================================
+# Agentic RAG and LangChain
+# =====================================
 langgraph
 langchain
 langchain-core
+langchain-community
 langchain-groq
+langchain-openai
 langchain-huggingface
 langchain-pinecone
-langchain-community
-langchain-text-splitters
 langchain-tavily
+langchain-text-splitters
+
+# =====================================
+# LLM Providers
+# =====================================
+openai
+
+# =====================================
+# Vector Database and Embeddings
+# =====================================
 pinecone
 sentence-transformers
+
+# =====================================
+# Enterprise Copilot Backend
+# =====================================
+fastapi
+uvicorn[standard]
+jinja2
+python-multipart
+pydantic-settings
+
+# =====================================
+# Document Processing
+# =====================================
 beautifulsoup4
+pypdf
+python-docx
+
+# =====================================
+# Environment Configuration
+# =====================================
 python-dotenv
