@@ -10,6 +10,9 @@ BASE_DIR = Path(__file__).resolve().parents[2]
 
 class Settings(BaseSettings):
 
+    # AWS configuration
+    aws_region: str = "ap-south-1"
+    dynamodb_audit_table: str = "enterprise-copilot-audit"
     # Application settings
     app_name: str = "Enterprise IT Support Agentic RAG Copilot"
     app_env: str = "development"
