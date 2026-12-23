@@ -23,8 +23,8 @@ class Settings(BaseSettings):
 
     # Pinecone vector database settings
     pinecone_api_key: str = ""
-    pinecone_index_name: str = "industry-agentic-rag-kb"
-    pinecone_namespace: str = "langgraph-agentic-rag"
+    pinecone_index_name: str = "fde-it-support-rag"
+    pinecone_namespace: str = "company-it-kb"
 
     # Hugging Face embedding settings
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
