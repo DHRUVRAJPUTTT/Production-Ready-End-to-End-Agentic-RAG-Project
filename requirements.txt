@@ -44,3 +44,5 @@ python-docx
 # Environment Configuration
 # =====================================
 python-dotenv
+# AWS SDK
+boto3
