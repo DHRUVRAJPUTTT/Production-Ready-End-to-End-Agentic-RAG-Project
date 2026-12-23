@@ -17,25 +17,8 @@
 # Setting that question a user sends should have min_length =2 and max_length=3000
 
 
-
-"""
-API Routes for Enterprise IT Support Agentic RAG Copilot.
-
-This module exposes three REST API endpoints:
-
-1. GET  /api/health
-   Checks whether the application is running.
-
-2. POST /api/chat
-   Accepts a user question and executes the Agentic RAG workflow.
-
-3. POST /api/ingest
-   Allows an authenticated administrator to upload documents
-   and index them in the Pinecone vector database.
-"""
-
 import logging
-import shutil
+import secrets
 from pathlib import Path
 from uuid import uuid4
 
@@ -60,35 +43,23 @@ from app.services.audit import write_audit
 
 
 # --------------------------------------------------
-# 1. Initialize Logger, Router and Application Settings
+# 1. Initialize Logger, Router and Settings
 # --------------------------------------------------
 
 logger = logging.getLogger(__name__)
 
-# APIRouter groups related API endpoints together.
-# Every endpoint in this router will start with /api.
 router = APIRouter(prefix="/api")
 
-# Load application configuration and environment variables.
 settings = get_settings()
 
-# Maximum document upload size: 10 MB.
-# Adjust this limit based on application requirements.
-MAX_UPLOAD_SIZE = 10 * 1024 * 1024
+MAX_UPLOAD_SIZE = 10 * 1024 * 1024  # 10 MB
 
 
 # --------------------------------------------------
-# 2. Define Request Models
+# 2. Request Models
 # --------------------------------------------------
 
 class ChatRequest(BaseModel):
-    """
-    Validates the JSON request received by the chat endpoint.
-
-    The user must provide a question containing between
-    2 and 3000 characters.
-    """
-
     question: str = Field(
         min_length=2,
         max_length=3000,
@@ -102,16 +73,12 @@ class ChatRequest(BaseModel):
 
 @router.get("/health")
 def health():
-    """
-    Checks whether the FastAPI application is responding.
 
-    Returns:
-        Application status and service name.
-    """
+    current_settings = get_settings()
 
     return {
         "status": "ok",
-        "service": settings.app_name,
+        "service": current_settings.app_name,
     }
 
 
@@ -121,37 +88,19 @@ def health():
 
 @router.post("/chat")
 def chat(payload: ChatRequest):
-    """
-    Processes a user question using the Agentic RAG workflow.
-
-    Workflow:
-        1. Receive and validate the question.
-        2. Execute the LangGraph Agentic RAG workflow.
-        3. Generate an answer using the selected evidence source.
-        4. Save the execution details in the SQLite audit database.
-        5. Return the answer, source, trace and citations.
-
-    Args:
-        payload: Validated ChatRequest containing the user question.
-
-    Returns:
-        Generated answer and workflow execution information.
-    """
 
     try:
         # Execute the Agentic RAG workflow.
-        # The ask() function invokes the compiled LangGraph.
         result = ask(payload.question)
 
-        # Record the question, answer source and execution trace.
-        # This helps maintain an audit history of user interactions.
+        # Store audit information in DynamoDB.
         write_audit(
             question=payload.question,
             source_used=result["source_used"],
             trace=result.get("trace", []),
         )
 
-        # Return the response to the frontend or API client.
+        # Return the generated answer.
         return {
             "answer": result["answer"],
             "source_used": result["source_used"],
@@ -164,10 +113,8 @@ def chat(payload: ChatRequest):
         }
 
     except Exception:
-        # Log the full exception internally for debugging.
         logger.exception("Error while processing chat request")
 
-        # Avoid exposing internal exception details to API users.
         raise HTTPException(
             status_code=500,
             detail="An internal error occurred while processing your question.",
@@ -181,49 +128,55 @@ def chat(payload: ChatRequest):
 @router.post("/ingest")
 async def ingest(
     file: UploadFile = File(...),
-    x_admin_key: str = Header(default=""),
+    x_admin_key: str = Header(
+        default="",
+        alias="x-admin-key",
+    ),
 ):
-    """
-    Allows an authenticated administrator to upload a document
-    and add its content to the private company knowledge base.
 
-    Supported formats:
-        PDF, TXT, MD and DOCX.
-
-    Workflow:
-        1. Validate administrator API key.
-        2. Validate uploaded file extension.
-        3. Check file size.
-        4. Save the file in the uploads directory.
-        5. Load and extract document content.
-        6. Split content into smaller chunks.
-        7. Generate embeddings and upload chunks to Pinecone.
-        8. Return ingestion details.
-
-    Args:
-        file: Document uploaded by the administrator.
-        x_admin_key: Administrator API key supplied in the HTTP header.
-
-    Returns:
-        Upload status, filename, chunk count and vector IDs.
-    """
+    current_settings = get_settings()
+    configured_key = current_settings.admin_api_key or ""
 
     # ----------------------------------------------
     # Step 1: Validate Administrator Authentication
     # ----------------------------------------------
 
+    # Temporary debugging information.
+    # Never print the actual API key.
+
+    keys_match = (
+        bool(configured_key)
+        and bool(x_admin_key)
+        and secrets.compare_digest(
+            x_admin_key,
+            configured_key,
+        )
+    )
+
+    logger.info("========== ADMIN AUTH DEBUG ==========")
+    logger.info("Configured key length: %s", len(configured_key))
+    logger.info("Received key length: %s", len(x_admin_key))
+    logger.info("Keys match: %s", keys_match)
+    logger.info(
+        "Default key active: %s",
+        configured_key == "change-me",
+    )
+    logger.info("======================================")
+
     if (
-        not settings.admin_api_key
-        or settings.admin_api_key == "change-me"
-        or x_admin_key != settings.admin_api_key
+        not configured_key
+        or configured_key == "change-me"
+        or not keys_match
     ):
+        logger.warning("Document upload rejected: invalid admin key")
+
         raise HTTPException(
             status_code=401,
             detail="Invalid or unconfigured admin key",
         )
 
     # ----------------------------------------------
-    # Step 2: Validate Uploaded File Extension
+    # Step 2: Validate Uploaded File
     # ----------------------------------------------
 
     original_filename = Path(file.filename or "").name
@@ -249,42 +202,39 @@ async def ingest(
     # Step 3: Create Upload Directory
     # ----------------------------------------------
 
-    upload_dir = Path(settings.upload_dir)
+    upload_dir = Path(current_settings.upload_dir)
 
-    # Create the directory if it does not already exist.
     upload_dir.mkdir(
         parents=True,
         exist_ok=True,
     )
 
     # Generate a unique server-side filename.
-    # This prevents two uploaded files with the same name
-    # from accidentally overwriting one another.
     stored_filename = f"{uuid4().hex}{suffix}"
 
     destination = upload_dir / stored_filename
 
     # ----------------------------------------------
-    # Step 4: Save Uploaded File with Size Validation
+    # Step 4: Save File and Validate File Size
     # ----------------------------------------------
 
     file_size = 0
 
     try:
+
         with destination.open("wb") as destination_file:
 
             while True:
-                # Read the uploaded document in small chunks.
+
                 content = await file.read(1024 * 1024)
 
-                # Stop when the complete file has been read.
                 if not content:
                     break
 
                 file_size += len(content)
 
-                # Reject files exceeding the configured limit.
                 if file_size > MAX_UPLOAD_SIZE:
+
                     raise HTTPException(
                         status_code=413,
                         detail="File size exceeds the 10 MB upload limit",
@@ -302,7 +252,6 @@ async def ingest(
         # Step 5: Load and Extract Document Content
         # ------------------------------------------
 
-        # load_file() supports PDF, TXT, MD and DOCX.
         docs = load_file(destination)
 
         if not docs or not any(
@@ -314,11 +263,9 @@ async def ingest(
             )
 
         # ------------------------------------------
-        # Step 6: Split Document into Smaller Chunks
+        # Step 6: Split Documents into Chunks
         # ------------------------------------------
 
-        # Smaller chunks improve retrieval precision
-        # when searching the private knowledge base.
         chunks = chunk_documents(docs)
 
         if not chunks:
@@ -328,11 +275,9 @@ async def ingest(
             )
 
         # ------------------------------------------
-        # Step 7: Generate Embeddings and Index in Pinecone
+        # Step 7: Generate Embeddings and Index
         # ------------------------------------------
 
-        # add_documents() generates embeddings using the configured
-        # Hugging Face model and uploads vectors to Pinecone.
         vector_ids = add_documents(chunks)
 
         # ------------------------------------------
@@ -355,11 +300,10 @@ async def ingest(
         }
 
     except HTTPException:
-        # Preserve intentional HTTP errors such as 400 and 413.
         raise
 
     except Exception:
-        # Log unexpected errors for internal debugging.
+
         logger.exception(
             "Document ingestion failed: %s",
             original_filename,
@@ -371,5 +315,6 @@ async def ingest(
         )
 
     finally:
-        # Close the uploaded file handle after processing.
         await file.close()
+
+

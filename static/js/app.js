@@ -1,32 +1,84 @@
-// Change this if your FastAPI route is different
+// ==========================================
+// AURELIA — ENTERPRISE IT SUPPORT COPILOT
+// Frontend Application Logic
+// ==========================================
+
 const API_URL = "/api/chat";
+const UPLOAD_URL = "/api/ingest";
+const HEALTH_URL = "/api/health";
 
+// Navigation & Chrome
+const siteNav = document.getElementById("siteNav");
+const navToggle = document.getElementById("navToggle");
+const mobileDrawer = document.getElementById("mobileDrawer");
+const statusDot = document.getElementById("statusDot");
+const statusText = document.getElementById("statusText");
+const footerHealth = document.getElementById("footerHealth");
+const heroParallax = document.getElementById("heroParallax");
+
+// Chat Studio
 const chat = document.getElementById("chat");
-const welcome = document.getElementById("welcome");
-const form = document.getElementById("composer");
-const input = document.getElementById("input");
-const send = document.getElementById("send");
-const newChat = document.getElementById("newChat");
+const form = document.getElementById("chatForm");
+const input = document.getElementById("question");
+const charCount = document.getElementById("charCount");
+const resetChatBtn = document.getElementById("resetChatBtn");
+const examples = document.querySelectorAll(".example");
+const sendBtn = form.querySelector('button[type="submit"]');
 
-const SOURCE_LABELS = {
-    private_kb: "From the company knowledge base",
-    web_search: "From the web. Check with IT before changing a work device.",
-    insufficient_evidence: "Not enough reliable evidence",
-};
+// Trace Inspector
+const tracePanel = document.getElementById("trace");
+const traceCount = document.getElementById("traceCount");
+const sourceBox = document.getElementById("sourceBox");
+const sourceUsed = document.getElementById("sourceUsed");
+const rewriteBox = document.getElementById("rewriteBox");
+const rewrittenQuery = document.getElementById("rewrittenQuery");
+
+// Upload Modal
+const uploadModal = document.getElementById("uploadModal");
+const closeUpload = document.getElementById("closeUpload");
+const uploadTriggers = [
+    document.getElementById("openUpload"),
+    document.getElementById("openUploadNav"),
+    document.getElementById("openUploadMobile"),
+    document.getElementById("openUploadSection"),
+].filter(Boolean);
+const adminKey = document.getElementById("adminKey");
+const toggleKeyVis = document.getElementById("toggleKeyVis");
+const fileInput = document.getElementById("fileInput");
+const dropzone = document.getElementById("dropzone");
+const dropzoneTitle = document.getElementById("dropzoneTitle");
+const dropzoneSub = document.getElementById("dropzoneSub");
+const uploadBtn = document.getElementById("uploadBtn");
+const uploadStatus = document.getElementById("uploadStatus");
 
 let busy = false;
+let lastFocusedElement = null;
+
+const SOURCE_LABELS = {
+    private_kb: "Private Company Knowledge Base",
+    web_search: "External Web Search",
+    insufficient_evidence: "Insufficient Evidence",
+    direct: "Direct Response",
+};
+
+const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// ==========================================
+// HELPERS
+// ==========================================
 
 function el(tag, className, text) {
     const node = document.createElement(tag);
     if (className) node.className = className;
-    if (text) node.textContent = text;
+    if (text !== undefined) node.textContent = text;
     return node;
 }
 
-function setBusy(value) {
-    busy = value;
-    send.disabled = value;
-    newChat.disabled = value;
+function formatBytes(bytes) {
+    if (!Number.isFinite(bytes) || bytes <= 0) return "";
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
 function openInNewTab(link) {
@@ -34,7 +86,138 @@ function openInNewTab(link) {
     link.rel = "noopener noreferrer";
 }
 
-// Answers can include web content, so always sanitise before using innerHTML
+function setBusy(value) {
+    busy = value;
+    sendBtn.disabled = value;
+    input.disabled = value;
+    examples.forEach(btn => {
+        btn.disabled = value;
+    });
+}
+
+function resetTrace() {
+    tracePanel.replaceChildren(
+        Object.assign(el("div", "empty"), {})
+    );
+    const empty = tracePanel.firstElementChild;
+    empty.append(
+        el("span", "empty-icon", "◈"),
+        el("span", "", "Submit a question to inspect the live reasoning trace.")
+    );
+    traceCount.textContent = "0 steps";
+    sourceUsed.textContent = "—";
+    sourceBox.className = "source-box";
+    rewriteBox.classList.add("hidden");
+    rewrittenQuery.textContent = "";
+}
+
+function createWelcomeMessage() {
+    const msg = el("div", "message assistant welcome-message");
+    const avatar = el("div", "avatar", "AI");
+    avatar.setAttribute("aria-hidden", "true");
+    const bubble = el("div", "bubble private_kb");
+    bubble.append(
+        el("div", "welcome-eyebrow", "Ready to Assist"),
+        el("strong", "", "How may I help with your IT infrastructure today?"),
+        el(
+            "p",
+            "",
+            "Begin with an internal policy question such as VPN access or password resets, or inquire about recent external vendor advisories to observe the controlled web fallback."
+        )
+    );
+    msg.append(avatar, bubble);
+    return msg;
+}
+
+// ==========================================
+// HEALTH CHECK
+// ==========================================
+
+async function checkHealth() {
+    try {
+        const res = await fetch(HEALTH_URL, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const isOk = data.status === "ok";
+        statusDot.classList.toggle("online", isOk);
+        statusDot.classList.toggle("offline", !isOk);
+        statusText.textContent = isOk ? "API Online" : "API Degraded";
+        if (footerHealth) {
+            footerHealth.textContent = isOk ? "API: Operational" : "API: Degraded";
+        }
+    } catch {
+        statusDot.classList.remove("online");
+        statusDot.classList.add("offline");
+        statusText.textContent = "API Offline";
+        if (footerHealth) {
+            footerHealth.textContent = "API: Unreachable";
+        }
+    }
+}
+
+// ==========================================
+// SCROLL, NAV, REVEAL & PARALLAX
+// ==========================================
+
+window.addEventListener("scroll", () => {
+    siteNav.classList.toggle("scrolled", window.scrollY > 24);
+}, { passive: true });
+
+if (navToggle && mobileDrawer) {
+    navToggle.addEventListener("click", () => {
+        const expanded = navToggle.getAttribute("aria-expanded") === "true";
+        navToggle.setAttribute("aria-expanded", String(!expanded));
+        mobileDrawer.hidden = expanded;
+    });
+
+    mobileDrawer.querySelectorAll("a").forEach(link => {
+        link.addEventListener("click", () => {
+            navToggle.setAttribute("aria-expanded", "false");
+            mobileDrawer.hidden = true;
+        });
+    });
+}
+
+const revealObserver = new IntersectionObserver(
+    entries => {
+        entries.forEach(entry => {
+            if (entry.isIntersecting) {
+                entry.target.classList.add("is-visible");
+                revealObserver.unobserve(entry.target);
+            }
+        });
+    },
+    { threshold: 0.12, rootMargin: "0px 0px -32px 0px" }
+);
+
+document.querySelectorAll(".reveal").forEach(node => {
+    if (prefersReducedMotion) {
+        node.classList.add("is-visible");
+    } else {
+        revealObserver.observe(node);
+    }
+});
+
+// Subtle pointer parallax on the hero architectural card
+if (heroParallax && !prefersReducedMotion) {
+    const mainCard = heroParallax.querySelector(".comp-card-main");
+    if (mainCard) {
+        heroParallax.addEventListener("pointermove", event => {
+            const rect = heroParallax.getBoundingClientRect();
+            const relX = (event.clientX - rect.left) / rect.width - 0.5;
+            const relY = (event.clientY - rect.top) / rect.height - 0.5;
+            mainCard.style.transform = `rotateY(${relX * 5}deg) rotateX(${-relY * 5}deg) translateZ(6px)`;
+        });
+        heroParallax.addEventListener("pointerleave", () => {
+            mainCard.style.transform = "";
+        });
+    }
+}
+
+// ==========================================
+// MARKDOWN & MESSAGE RENDERING
+// ==========================================
+
 function renderMarkdown(target, text) {
     if (window.marked && window.DOMPurify) {
         target.innerHTML = DOMPurify.sanitize(marked.parse(text), {
@@ -47,11 +230,33 @@ function renderMarkdown(target, text) {
     }
 }
 
+function renderUserMessage(question) {
+    const message = el("div", "message user");
+    message.append(el("div", "bubble", question));
+    chat.append(message);
+}
+
+function renderBotMessage() {
+    const message = el("div", "message assistant");
+    const avatar = el("div", "avatar", "AI");
+    avatar.setAttribute("aria-hidden", "true");
+    const bubble = el("div", "bubble");
+    bubble.append(el("div", "typing", "Agent is routing your question..."));
+    message.append(avatar, bubble);
+    chat.append(message);
+    chat.scrollTop = chat.scrollHeight;
+    return bubble;
+}
+
 function renderSources(citations) {
+    const box = el("div", "sources");
+    box.append(el("strong", "", "Sources"));
     const list = el("ul");
     const seen = new Set();
 
-    for (const { title, url } of citations) {
+    for (const citation of citations) {
+        const title = citation.title || "Source";
+        const url = citation.url || "";
         const key = url || title;
         if (seen.has(key)) continue;
         seen.add(key);
@@ -68,89 +273,125 @@ function renderSources(citations) {
         list.append(item);
     }
 
-    const box = el("div", "sources");
-    box.append(el("strong", "", "Sources"), list);
+    box.append(list);
     return box;
 }
 
 function renderTrace(trace) {
-    const details = el("details", "trace");
+    tracePanel.replaceChildren();
+    if (!trace || trace.length === 0) {
+        const empty = el("div", "empty");
+        empty.append(el("span", "", "No execution trace returned."));
+        tracePanel.append(empty);
+        traceCount.textContent = "0 steps";
+        return;
+    }
+
     const list = el("ol");
-    trace.forEach((step) => list.append(el("li", "", step)));
-    details.append(el("summary", "", "How this was answered"), list);
-    return details;
+    trace.forEach(step => {
+        list.append(el("li", "", step));
+    });
+    tracePanel.append(list);
+    traceCount.textContent = `${trace.length} ${trace.length === 1 ? "step" : "steps"}`;
 }
 
-function renderAnswer(box, data) {
-    const source = data.source_used || "direct";
-    box.className = `msg bot ${source}`;
+function renderAnswer(box, data, originalQuestion) {
     box.replaceChildren();
 
-    if (SOURCE_LABELS[source]) {
-        box.append(el("div", "badge", SOURCE_LABELS[source]));
-    }
+    const source = data.source_used || "direct";
+    box.className = `bubble ${source}`;
+
+    const badge = el("div", `badge ${source}`, SOURCE_LABELS[source] || source);
+    box.append(badge);
 
     const answer = el("div", "answer");
     renderMarkdown(answer, data.answer || "No answer was returned.");
     box.append(answer);
 
-    // The backend can leave old web citations on an "insufficient" result
     if (data.citations?.length && source !== "insufficient_evidence") {
         box.append(renderSources(data.citations));
     }
 
-    if (data.trace?.length) box.append(renderTrace(data.trace));
+    renderTrace(data.trace || []);
+    sourceUsed.textContent = SOURCE_LABELS[source] || source;
+    sourceBox.className = `source-box ${source}`;
+
+    const rewritten = (data.rewritten_query || "").trim();
+    if (rewritten && rewritten.toLowerCase() !== originalQuestion.toLowerCase()) {
+        rewrittenQuery.textContent = rewritten;
+        rewriteBox.classList.remove("hidden");
+    } else {
+        rewriteBox.classList.add("hidden");
+        rewrittenQuery.textContent = "";
+    }
 }
+
+// ==========================================
+// CHAT API REQUEST
+// ==========================================
 
 async function ask(question, box) {
     setBusy(true);
-    box.className = "msg bot";
-    box.replaceChildren(el("div", "typing", "Working on it…"));
-
     try {
-        const res = await fetch(API_URL, {
+        const response = await fetch(API_URL, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ question }),
         });
-        if (!res.ok) throw new Error(`Server returned ${res.status}`);
-        renderAnswer(box, await res.json());
+
+        const data = await response.json();
+        if (!response.ok) {
+            throw new Error(data.detail || `Server returned ${response.status}`);
+        }
+
+        renderAnswer(box, data, question);
     } catch (error) {
-        box.className = "msg bot error";
-        const retry = el("button", "retry", "Try again");
-        retry.type = "button";
-        retry.onclick = () => !busy && ask(question, box);
-        box.replaceChildren(
-            el("div", "badge", "Couldn’t get an answer"),
-            el("p", "", `${error.message}. Check that the backend is running.`),
-            retry
-        );
+        box.className = "bubble insufficient_evidence";
+        box.replaceChildren(el("div", "error", error.message || "Unable to reach the server."));
+        sourceUsed.textContent = "Request Failed";
+        sourceBox.className = "source-box";
+        tracePanel.replaceChildren(el("div", "empty", "Execution halted due to an error."));
+        traceCount.textContent = "0 steps";
+        console.error("Chat API error:", error);
     } finally {
         setBusy(false);
-        box.scrollIntoView({ block: "start" });
+        chat.scrollTop = chat.scrollHeight;
     }
 }
 
-function submit(text) {
+function submitQuestion(text) {
     const question = text.trim();
     if (!question || busy) return;
+    if (question.length < 2) {
+        input.focus();
+        return;
+    }
 
-    welcome.hidden = true;
-    const box = el("div", "msg bot");
-    chat.append(el("div", "msg user", question), box);
+    const welcome = chat.querySelector(".welcome-message");
+    if (welcome) welcome.remove();
+
+    tracePanel.replaceChildren(el("div", "empty", "Evaluating evidence and routing…"));
+    traceCount.textContent = "Running…";
+    sourceUsed.textContent = "Processing…";
+    sourceBox.className = "source-box";
+    rewriteBox.classList.add("hidden");
+
+    renderUserMessage(question);
+    const answerBox = renderBotMessage();
+
     input.value = "";
     input.style.height = "auto";
-    chat.scrollTop = chat.scrollHeight;
-    ask(question, box);
+    charCount.textContent = "0 / 3000";
+
+    ask(question, answerBox);
 }
 
-form.addEventListener("submit", (event) => {
+form.addEventListener("submit", event => {
     event.preventDefault();
-    submit(input.value);
+    submitQuestion(input.value);
 });
 
-// Enter sends, Shift+Enter adds a new line
-input.addEventListener("keydown", (event) => {
+input.addEventListener("keydown", event => {
     if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
         event.preventDefault();
         form.requestSubmit();
@@ -159,15 +400,162 @@ input.addEventListener("keydown", (event) => {
 
 input.addEventListener("input", () => {
     input.style.height = "auto";
-    input.style.height = `${input.scrollHeight + 2}px`;
+    input.style.height = `${Math.min(input.scrollHeight + 2, 150)}px`;
+    charCount.textContent = `${input.value.length} / 3000`;
 });
 
-welcome.querySelectorAll("button").forEach((button) => {
-    button.addEventListener("click", () => submit(button.textContent));
+examples.forEach(button => {
+    button.addEventListener("click", () => {
+        submitQuestion(button.textContent);
+    });
 });
 
-newChat.addEventListener("click", () => {
-    chat.querySelectorAll(".msg").forEach((message) => message.remove());
-    welcome.hidden = false;
-    input.focus();
+if (resetChatBtn) {
+    resetChatBtn.addEventListener("click", () => {
+        if (busy) return;
+        chat.replaceChildren(createWelcomeMessage());
+        resetTrace();
+        input.focus();
+    });
+}
+
+// ==========================================
+// DOCUMENT UPLOAD MODAL
+// ==========================================
+
+function openModal() {
+    lastFocusedElement = document.activeElement;
+    if (mobileDrawer) {
+        mobileDrawer.hidden = true;
+        navToggle?.setAttribute("aria-expanded", "false");
+    }
+    uploadStatus.textContent = "";
+    uploadStatus.className = "upload-status";
+    uploadModal.classList.remove("hidden");
+    adminKey.focus();
+}
+
+function closeModal() {
+    uploadModal.classList.add("hidden");
+    if (lastFocusedElement && typeof lastFocusedElement.focus === "function") {
+        lastFocusedElement.focus();
+    }
+}
+
+uploadTriggers.forEach(btn => btn.addEventListener("click", openModal));
+closeUpload.addEventListener("click", closeModal);
+
+uploadModal.addEventListener("click", event => {
+    if (event.target === uploadModal) closeModal();
 });
+
+document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && !uploadModal.classList.contains("hidden")) {
+        closeModal();
+    }
+});
+
+if (toggleKeyVis) {
+    toggleKeyVis.addEventListener("click", () => {
+        const isPassword = adminKey.type === "password";
+        adminKey.type = isPassword ? "text" : "password";
+        toggleKeyVis.textContent = isPassword ? "Hide" : "Show";
+    });
+}
+
+function updateSelectedFile(file) {
+    if (!file) {
+        dropzoneTitle.textContent = "Click to browse or drop a file here";
+        dropzoneSub.textContent = "PDF, DOCX, MD, or TXT · Maximum 10 MB";
+        return;
+    }
+    dropzoneTitle.textContent = file.name;
+    dropzoneSub.textContent = `${formatBytes(file.size)} · Ready to index`;
+}
+
+fileInput.addEventListener("change", () => {
+    updateSelectedFile(fileInput.files[0]);
+});
+
+if (dropzone) {
+    ["dragenter", "dragover"].forEach(evtName => {
+        dropzone.addEventListener(evtName, event => {
+            event.preventDefault();
+            dropzone.classList.add("dragover");
+        });
+    });
+
+    ["dragleave", "drop"].forEach(evtName => {
+        dropzone.addEventListener(evtName, event => {
+            event.preventDefault();
+            dropzone.classList.remove("dragover");
+        });
+    });
+
+    dropzone.addEventListener("drop", event => {
+        const files = event.dataTransfer?.files;
+        if (files && files.length > 0) {
+            fileInput.files = files;
+            updateSelectedFile(files[0]);
+        }
+    });
+}
+
+uploadBtn.addEventListener("click", async () => {
+    const file = fileInput.files[0];
+    const key = adminKey.value.trim();
+
+    uploadStatus.className = "upload-status";
+
+    if (!key) {
+        uploadStatus.classList.add("error");
+        uploadStatus.textContent = "Please enter the administrator API key.";
+        adminKey.focus();
+        return;
+    }
+
+    if (!file) {
+        uploadStatus.classList.add("error");
+        uploadStatus.textContent = "Please select a document to index.";
+        return;
+    }
+
+    const formData = new FormData();
+    formData.append("file", file);
+
+    uploadBtn.disabled = true;
+    uploadBtn.textContent = "Indexing Document…";
+    uploadStatus.textContent = "Uploading, chunking, and embedding into Pinecone…";
+
+    try {
+        const response = await fetch(UPLOAD_URL, {
+            method: "POST",
+            headers: { "x-admin-key": key },
+            body: formData,
+        });
+
+        const data = await response.json();
+        if (!response.ok) {
+            throw new Error(data.detail || "Document upload failed.");
+        }
+
+        const fileName = data.original_filename || data.file || file.name;
+        const chunks = data.chunks_created ?? data.chunks ?? 0;
+        const vectors = data.vectors_created ?? chunks;
+
+        uploadStatus.classList.add("success");
+        uploadStatus.textContent = `Indexed "${fileName}" — ${chunks} chunks (${vectors} vectors) added to Pinecone.`;
+        fileInput.value = "";
+        updateSelectedFile(null);
+    } catch (error) {
+        uploadStatus.classList.add("error");
+        uploadStatus.textContent = error.message || "Upload failed.";
+        console.error("Upload error:", error);
+    } finally {
+        uploadBtn.disabled = false;
+        uploadBtn.textContent = "Index Document";
+    }
+});
+
+// Initialize health check on load
+checkHealth();

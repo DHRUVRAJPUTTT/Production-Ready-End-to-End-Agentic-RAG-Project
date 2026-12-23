@@ -4,92 +4,560 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>{{ app_name }}</title>
-    <link rel="stylesheet"
-        href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" />
+    <title>{{ app_name }} — Private Enterprise Intelligence</title>
+    <meta name="description"
+        content="An enterprise Agentic RAG IT Support Copilot powered by LangGraph, Pinecone, and verifiable source grading." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+        href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Manrope:wght@300;400;500;600;700&display=swap"
+        rel="stylesheet" />
     <link rel="stylesheet" href="/static/css/style.css" />
 </head>
 
 <body>
-    <div class="shell">
-        <aside class="sidebar">
-            <div>
-                <div class="brand-badge">FDE Project</div>
-                <h1>IT Support<br />Agentic RAG</h1>
-                <p class="muted">Private company knowledge first. External web only when evidence is weak.</p>
-            </div>
+    <!-- Subtle editorial grain overlay -->
+    <div class="grain-overlay" aria-hidden="true"></div>
 
-            <div class="workflow-card">
-                <h3>LangGraph Workflow</h3>
-                <div class="flow-step">1. Route question</div>
-                <div class="flow-step">2. Retrieve private KB</div>
-                <div class="flow-step">3. Grade evidence</div>
-                <div class="flow-step">4. Web fallback if weak</div>
-                <div class="flow-step">5. Rewrite &amp; retry</div>
-                <div class="flow-step">6. Grounded answer</div>
-            </div>
+    <!-- Top Navigation -->
+    <header class="site-nav" id="siteNav">
+        <div class="container nav-inner">
+            <a href="#top" class="brand" aria-label="{{ app_name }} Home">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <rect x="1" y="1" width="26" height="26" rx="4" stroke="currentColor" stroke-width="1.2" />
+                        <path d="M14 6L21 14L14 22L7 14L14 6Z" stroke="currentColor" stroke-width="1.2" />
+                        <circle cx="14" cy="14" r="2.2" fill="currentColor" />
+                    </svg>
+                </span>
+                <span class="brand-text">
+                    <span class="brand-name">Aurelia</span>
+                    <span class="brand-sub">IT Copilot</span>
+                </span>
+            </a>
 
-            <button id="openUpload" class="secondary-btn" type="button">+ Add Company Document</button>
-        </aside>
+            <nav class="nav-links" aria-label="Primary navigation">
+                <a href="#copilot">Copilot</a>
+                <a href="#architecture">Architecture</a>
+                <a href="#capabilities">Capabilities</a>
+                <a href="#knowledge">Knowledge Base</a>
+            </nav>
 
-        <main class="main">
-            <header class="topbar">
-                <div>
-                    <span class="status-dot"></span>
-                    <span>Enterprise Knowledge Copilot</span>
+            <div class="nav-actions">
+                <div class="health-pill" id="healthPill" title="Checking backend API status">
+                    <span class="status-dot" id="statusDot"></span>
+                    <span id="statusText">Checking API</span>
                 </div>
-                <span class="pill">Agentic RAG</span>
-            </header>
+                <button id="openUploadNav" class="btn btn-gold-outline btn-sm" type="button">
+                    <span aria-hidden="true">+</span> Ingest Document
+                </button>
+                <button class="nav-toggle" id="navToggle" type="button" aria-label="Toggle menu"
+                    aria-expanded="false" aria-controls="mobileDrawer">
+                    <span></span>
+                    <span></span>
+                </button>
+            </div>
+        </div>
 
-            <section id="chat" class="chat-area" aria-live="polite">
-                <div class="message assistant">
-                    <div class="avatar">AI</div>
-                    <div class="bubble">
-                        <strong>How can I help with IT support?</strong>
-                        <p>Try: “How do I connect to the company VPN?” or ask a question that may require current
-                            external vendor information.</p>
+        <!-- Mobile Drawer -->
+        <div class="mobile-drawer" id="mobileDrawer" hidden>
+            <nav aria-label="Mobile navigation">
+                <a href="#copilot">Copilot Studio</a>
+                <a href="#architecture">Architecture</a>
+                <a href="#capabilities">Capabilities</a>
+                <a href="#knowledge">Knowledge Base</a>
+                <button id="openUploadMobile" class="btn btn-amber btn-full" type="button">+ Ingest Document</button>
+            </nav>
+        </div>
+    </header>
+
+    <main id="top">
+        <!-- Hero Section -->
+        <section class="hero">
+            <div class="hero-glow" aria-hidden="true"></div>
+            <div class="container hero-grid">
+                <div class="hero-copy reveal">
+                    <div class="eyebrow">
+                        <span class="eyebrow-line" aria-hidden="true"></span>
+                        <span>Agentic RAG Architecture · LangGraph · Pinecone</span>
+                    </div>
+                    <h1 class="hero-title">
+                        Private Intelligence,<br />
+                        <em>Verified</em> at Every Step.
+                    </h1>
+                    <p class="hero-lead">
+                        An editorial-grade IT support copilot designed for enterprise certainty. Your private
+                        knowledge base is consulted first; external web evidence is invoked only when internal
+                        signals prove weak.
+                    </p>
+                    <div class="hero-ctas">
+                        <a href="#copilot" class="btn btn-amber btn-lg">
+                            <span>Launch Copilot</span>
+                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                <path d="M3 8H13M13 8L9 4M13 8L9 12" stroke="currentColor" stroke-width="1.4"
+                                    stroke-linecap="round" stroke-linejoin="round" />
+                            </svg>
+                        </a>
+                        <button id="openUpload" class="btn btn-gold-outline btn-lg" type="button">
+                            Upload Knowledge
+                        </button>
+                    </div>
+
+                    <div class="hero-metrics" aria-label="System highlights">
+                        <div class="metric">
+                            <span class="metric-value">06</span>
+                            <span class="metric-label">Decision Stages</span>
+                        </div>
+                        <div class="metric-divider" aria-hidden="true"></div>
+                        <div class="metric">
+                            <span class="metric-value">10<small>MB</small></span>
+                            <span class="metric-label">PDF, DOCX, MD, TXT</span>
+                        </div>
+                        <div class="metric-divider" aria-hidden="true"></div>
+                        <div class="metric">
+                            <span class="metric-value">100<small>%</small></span>
+                            <span class="metric-label">Audited &amp; Cited</span>
+                        </div>
                     </div>
                 </div>
-            </section>
 
-            <section class="composer-wrap">
-                <div class="examples">
-                    <button class="example" type="button">How do I connect to the company VPN?</button>
-                    <button class="example" type="button">What is our password reset policy?</button>
-                    <button class="example" type="button">What is the latest Microsoft Teams outage guidance?</button>
+                <!-- Layered Editorial Composition -->
+                <div class="hero-visual reveal reveal-delay-1" id="heroParallax">
+                    <div class="composition-frame">
+                        <div class="comp-card comp-card-back" aria-hidden="true"></div>
+                        <div class="comp-card comp-card-main">
+                            <div class="comp-header">
+                                <span class="comp-eyebrow">Live Decision Loop</span>
+                                <span class="comp-badge">LangGraph v1</span>
+                            </div>
+                            <div class="comp-flow">
+                                <div class="comp-node">
+                                    <span class="comp-num">01</span>
+                                    <div>
+                                        <strong>Route &amp; Classify</strong>
+                                        <span>Direct vs. Knowledge Retrieval</span>
+                                    </div>
+                                </div>
+                                <div class="comp-node">
+                                    <span class="comp-num">02</span>
+                                    <div>
+                                        <strong>Retrieve Private KB</strong>
+                                        <span>Pinecone Semantic Vectors</span>
+                                    </div>
+                                </div>
+                                <div class="comp-node comp-node-accent">
+                                    <span class="comp-num">03</span>
+                                    <div>
+                                        <strong>Grade Evidence</strong>
+                                        <span>Relevance Verification Gate</span>
+                                    </div>
+                                </div>
+                                <div class="comp-node">
+                                    <span class="comp-num">04</span>
+                                    <div>
+                                        <strong>Grounded Synthesis</strong>
+                                        <span>Cited Response &amp; Audit Log</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="comp-footer">
+                                <span class="comp-status"><span class="dot-gold"></span> Private KB Priority</span>
+                                <span class="comp-mono">DynamoDB Audited</span>
+                            </div>
+                        </div>
+                        <div class="comp-floating-tag">
+                            <span class="tag-label">Fallback Policy</span>
+                            <span class="tag-value">Web Only on Weak Evidence</span>
+                        </div>
+                    </div>
                 </div>
-                <form id="chatForm" class="composer">
-                    <textarea id="question" rows="2" placeholder="Ask an IT support question..."
-                        aria-label="Your question" minlength="2" maxlength="3000" required></textarea>
-                    <button type="submit" class="send-btn">Ask Agent</button>
-                </form>
-            </section>
-        </main>
-
-        <aside class="trace-panel">
-            <h2>Agent Trace</h2>
-            <p class="muted">LangGraph decisions for your latest question.</p>
-            <div id="trace" class="trace-list">
-                <div class="empty">No request yet.</div>
             </div>
-            <div class="source-box">
-                <span>Final Source</span>
-                <strong id="sourceUsed">—</strong>
-            </div>
-        </aside>
-    </div>
 
-    <div id="uploadModal" class="modal hidden">
+            <div class="hero-scroll-hint" aria-hidden="true">
+                <span>Scroll to Studio</span>
+                <span class="scroll-line"></span>
+            </div>
+        </section>
+
+        <!-- Interactive Copilot Studio Section -->
+        <section class="studio-section" id="copilot">
+            <div class="container">
+                <div class="section-head reveal">
+                    <div>
+                        <div class="eyebrow eyebrow-dark">
+                            <span class="eyebrow-line" aria-hidden="true"></span>
+                            <span>Interactive Workspace</span>
+                        </div>
+                        <h2 class="section-title">The Copilot <em>Studio</em></h2>
+                    </div>
+                    <p class="section-lead">
+                        Ask an internal IT question or test an external vendor query. Inspect every LangGraph routing
+                        decision, rewritten query, and citation in real time.
+                    </p>
+                </div>
+
+                <div class="studio-grid reveal reveal-delay-1">
+                    <!-- Main Chat Console -->
+                    <div class="console-card">
+                        <div class="console-topbar">
+                            <div class="console-title">
+                                <span class="console-pulse" aria-hidden="true"></span>
+                                <span>{{ app_name }}</span>
+                            </div>
+                            <div class="console-tools">
+                                <span class="pill-subtle">Agentic RAG</span>
+                                <button id="resetChatBtn" class="btn-ghost-sm" type="button"
+                                    title="Start a new conversation">
+                                    New Thread
+                                </button>
+                            </div>
+                        </div>
+
+                        <div id="chat" class="chat-area" aria-live="polite">
+                            <div class="message assistant welcome-message">
+                                <div class="avatar" aria-hidden="true">AI</div>
+                                <div class="bubble private_kb">
+                                    <div class="welcome-eyebrow">Ready to Assist</div>
+                                    <strong>How may I help with your IT infrastructure today?</strong>
+                                    <p>Begin with an internal policy question such as VPN access or password resets, or
+                                        inquire about recent external vendor advisories to observe the controlled web
+                                        fallback.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="composer-wrap">
+                            <div class="examples" aria-label="Suggested prompts">
+                                <button class="example" type="button">How do I connect to the company VPN?</button>
+                                <button class="example" type="button">What is our password reset policy?</button>
+                                <button class="example" type="button">What is the latest Microsoft Teams outage guidance?</button>
+                            </div>
+
+                            <form id="chatForm" class="composer" novalidate>
+                                <textarea id="question" rows="2" placeholder="Ask an IT support question..."
+                                    aria-label="Your question" minlength="2" maxlength="3000" required></textarea>
+                                <div class="composer-actions">
+                                    <span class="char-hint" id="charCount">0 / 3000</span>
+                                    <button type="submit" class="btn btn-amber send-btn">
+                                        <span>Ask Agent</span>
+                                        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                            <path d="M2 8L14 2L10 14L7.5 8.5L2 8Z" stroke="currentColor"
+                                                stroke-width="1.3" stroke-linejoin="round" />
+                                        </svg>
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- Live Agent Trace Inspector -->
+                    <aside class="trace-panel" aria-label="Agent execution trace">
+                        <div class="trace-header">
+                            <span class="trace-eyebrow">Provenance &amp; Audit</span>
+                            <h3>Agent Trace</h3>
+                            <p class="trace-muted">LangGraph routing decisions recorded for your latest inquiry.</p>
+                        </div>
+
+                        <div class="source-box" id="sourceBox">
+                            <span class="source-label">Final Source</span>
+                            <strong id="sourceUsed">—</strong>
+                        </div>
+
+                        <div class="meta-box hidden" id="rewriteBox">
+                            <span class="source-label">Rewritten Query</span>
+                            <p id="rewrittenQuery"></p>
+                        </div>
+
+                        <div class="trace-divider">
+                            <span>Execution Steps</span>
+                            <span id="traceCount" class="trace-count">0 steps</span>
+                        </div>
+
+                        <div id="trace" class="trace-list">
+                            <div class="empty">
+                                <span class="empty-icon" aria-hidden="true">◈</span>
+                                <span>Submit a question to inspect the live reasoning trace.</span>
+                            </div>
+                        </div>
+                    </aside>
+                </div>
+            </div>
+        </section>
+
+        <!-- Architecture Section (6-Stage Workflow) -->
+        <section class="architecture-section" id="architecture">
+            <div class="container arch-grid">
+                <div class="arch-sticky reveal">
+                    <div class="eyebrow eyebrow-dark">
+                        <span class="eyebrow-line" aria-hidden="true"></span>
+                        <span>Methodology</span>
+                    </div>
+                    <h2 class="section-title">A Disciplined <em>Six-Stage</em> Reasoning Loop</h2>
+                    <p class="section-lead">
+                        Unlike conventional chatbots that hallucinate from memory, every query traverses a gated
+                        state graph designed to maximize factual grounding and preserve institutional trust.
+                    </p>
+                    <a href="#copilot" class="text-link">
+                        <span>Test the workflow live</span>
+                        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                            <path d="M3 8H13M13 8L9 4M13 8L9 12" stroke="currentColor" stroke-width="1.3"
+                                stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                    </a>
+                </div>
+
+                <ol class="arch-list reveal reveal-delay-1">
+                    <li class="arch-item">
+                        <span class="arch-num">01</span>
+                        <div class="arch-body">
+                            <h3>Route Question</h3>
+                            <p>Intent classification determines whether the prompt warrants private knowledge retrieval,
+                                direct conversational handling, or fresh external context.</p>
+                        </div>
+                    </li>
+                    <li class="arch-item">
+                        <span class="arch-num">02</span>
+                        <div class="arch-body">
+                            <h3>Retrieve Private KB</h3>
+                            <p>Dense semantic embeddings query your Pinecone namespace to surface the highest-relevance
+                                company runbooks, SOPs, and internal documentation.</p>
+                        </div>
+                    </li>
+                    <li class="arch-item">
+                        <span class="arch-num">03</span>
+                        <div class="arch-body">
+                            <h3>Grade Evidence</h3>
+                            <p>Each retrieved passage undergoes a strict relevance audit before entering the synthesis
+                                prompt, filtering out noisy or off-topic chunks.</p>
+                        </div>
+                    </li>
+                    <li class="arch-item">
+                        <span class="arch-num">04</span>
+                        <div class="arch-body">
+                            <h3>Web Fallback if Weak</h3>
+                            <p>Only when internal documentation cannot substantiate an answer does the agent invoke
+                                Tavily web search to gather authoritative vendor updates.</p>
+                        </div>
+                    </li>
+                    <li class="arch-item">
+                        <span class="arch-num">05</span>
+                        <div class="arch-body">
+                            <h3>Rewrite &amp; Retry</h3>
+                            <p>Ambiguous phrasing is automatically refined into precision search terms and re-evaluated
+                                within bounded retry limits to eliminate dead ends.</p>
+                        </div>
+                    </li>
+                    <li class="arch-item">
+                        <span class="arch-num">06</span>
+                        <div class="arch-body">
+                            <h3>Grounded Answer</h3>
+                            <p>The final response is synthesized with explicit source citations, displayed with full
+                                trace transparency, and archived into DynamoDB for audit review.</p>
+                        </div>
+                    </li>
+                </ol>
+            </div>
+        </section>
+
+        <!-- Capabilities Section (Mocha Brown) -->
+        <section class="capabilities-section" id="capabilities">
+            <div class="container">
+                <div class="section-head section-head-light reveal">
+                    <div>
+                        <div class="eyebrow">
+                            <span class="eyebrow-line" aria-hidden="true"></span>
+                            <span>Core Pillars</span>
+                        </div>
+                        <h2 class="section-title">Crafted for <em>Enterprise</em> Precision</h2>
+                    </div>
+                    <p class="section-lead">
+                        Built with production security, transparent citations, and resilient cloud orchestration.
+                    </p>
+                </div>
+
+                <div class="pillars-grid reveal reveal-delay-1">
+                    <article class="pillar-card">
+                        <div class="pillar-icon" aria-hidden="true">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                                <circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="1.3" />
+                                <path d="M12 4V20M4 12H20" stroke="currentColor" stroke-width="1.3" opacity="0.6" />
+                            </svg>
+                        </div>
+                        <h3>Vector Precision</h3>
+                        <p>Automated chunking and dense embedding pipelines index your private IT policies into Pinecone
+                            for rapid, context-aware retrieval.</p>
+                        <span class="pillar-tag">Pinecone · MiniLM</span>
+                    </article>
+
+                    <article class="pillar-card">
+                        <div class="pillar-icon" aria-hidden="true">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                                <path d="M12 3L20 7V13C20 17.5 16.5 20.5 12 22C7.5 20.5 4 17.5 4 13V7L12 3Z"
+                                    stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" />
+                                <path d="M9 12L11.2 14.2L15.5 9.8" stroke="currentColor" stroke-width="1.3"
+                                    stroke-linecap="round" stroke-linejoin="round" />
+                            </svg>
+                        </div>
+                        <h3>Verifiable Provenance</h3>
+                        <p>Every response surfaces its exact origin, clickable citations, and complete execution trace—
+                            backed by persistent DynamoDB audit logging.</p>
+                        <span class="pillar-tag">Audit Trail · Citations</span>
+                    </article>
+
+                    <article class="pillar-card">
+                        <div class="pillar-icon" aria-hidden="true">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                                <rect x="4" y="6" width="16" height="12" rx="2" stroke="currentColor"
+                                    stroke-width="1.3" />
+                                <path d="M8 12H16M12 8V16" stroke="currentColor" stroke-width="1.3"
+                                    stroke-linecap="round" opacity="0.7" />
+                            </svg>
+                        </div>
+                        <h3>Controlled Fallback</h3>
+                        <p>Internal knowledge always takes precedence. External search runs strictly behind an evidence
+                            quality gate to prevent unnecessary data egress.</p>
+                        <span class="pillar-tag">LangGraph · Tavily</span>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <!-- Knowledge Base Ingestion Editorial Section -->
+        <section class="knowledge-section" id="knowledge">
+            <div class="container">
+                <div class="knowledge-card reveal">
+                    <div class="knowledge-copy">
+                        <div class="eyebrow eyebrow-dark">
+                            <span class="eyebrow-line" aria-hidden="true"></span>
+                            <span>Knowledge Curation</span>
+                        </div>
+                        <h2 class="section-title">Expand Your Private <em>Archive</em></h2>
+                        <p class="section-lead">
+                            Securely ingest updated runbooks, security guidelines, onboarding documents, or vendor
+                            playbooks. Authenticated administrators can embed new sources into the vector index in
+                            seconds.
+                        </p>
+                        <div class="format-list" aria-label="Supported document formats">
+                            <span class="format-chip">PDF</span>
+                            <span class="format-chip">DOCX</span>
+                            <span class="format-chip">Markdown</span>
+                            <span class="format-chip">Plain Text</span>
+                            <span class="format-chip format-limit">Max 10 MB</span>
+                        </div>
+                    </div>
+                    <div class="knowledge-action">
+                        <div class="knowledge-stat-box">
+                            <span class="k-label">Endpoint</span>
+                            <code class="k-code">POST /api/ingest</code>
+                            <span class="k-label">Authentication</span>
+                            <span class="k-val">x-admin-key header</span>
+                            <button id="openUploadSection" class="btn btn-amber btn-lg btn-full" type="button">
+                                + Add Company Document
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="site-footer">
+        <div class="container footer-inner">
+            <div class="footer-brand">
+                <a href="#top" class="brand">
+                    <span class="brand-mark" aria-hidden="true">
+                        <svg width="24" height="24" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <rect x="1" y="1" width="26" height="26" rx="4" stroke="currentColor" stroke-width="1.2" />
+                            <path d="M14 6L21 14L14 22L7 14L14 6Z" stroke="currentColor" stroke-width="1.2" />
+                            <circle cx="14" cy="14" r="2.2" fill="currentColor" />
+                        </svg>
+                    </span>
+                    <span class="brand-text">
+                        <span class="brand-name">Aurelia</span>
+                        <span class="brand-sub">Enterprise Copilot</span>
+                    </span>
+                </a>
+                <p class="footer-desc">
+                    {{ app_name }}. Private enterprise knowledge prioritized with verifiable Agentic RAG
+                    orchestration.
+                </p>
+            </div>
+
+            <div class="footer-links">
+                <h4>Navigate</h4>
+                <a href="#copilot">Copilot Studio</a>
+                <a href="#architecture">Architecture</a>
+                <a href="#capabilities">Capabilities</a>
+                <a href="#knowledge">Knowledge Base</a>
+            </div>
+
+            <div class="footer-links">
+                <h4>System</h4>
+                <span class="footer-meta" id="footerHealth">API: Verifying…</span>
+                <span class="footer-meta">Vector Store: Pinecone</span>
+                <span class="footer-meta">Audit Log: DynamoDB</span>
+            </div>
+        </div>
+        <div class="container footer-bottom">
+            <span>&copy; 2026 {{ app_name }}</span>
+            <span>Engineered with precision · Mocha, Champagne &amp; Amber</span>
+        </div>
+    </footer>
+
+    <!-- Document Ingestion Modal -->
+    <div id="uploadModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="uploadModalTitle">
         <div class="modal-card">
             <div class="modal-head">
-                <h2>Ingest Company Document</h2><button id="closeUpload" type="button" aria-label="Close">×</button>
+                <div>
+                    <span class="modal-eyebrow">Administrator Action</span>
+                    <h2 id="uploadModalTitle">Ingest Company Document</h2>
+                </div>
+                <button id="closeUpload" class="modal-close" type="button" aria-label="Close modal">
+                    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+                        <path d="M4 4L14 14M14 4L4 14" stroke="currentColor" stroke-width="1.5"
+                            stroke-linecap="round" />
+                    </svg>
+                </button>
             </div>
-            <p class="muted">Upload PDF, TXT, Markdown, or DOCX. The document is chunked, embedded, and indexed into
-                Pinecone.</p>
-            <input id="adminKey" type="password" placeholder="Admin API key" />
-            <input id="fileInput" type="file" accept=".pdf,.txt,.md,.docx" />
-            <button id="uploadBtn" class="send-btn full" type="button">Index Document</button>
-            <div id="uploadStatus" class="upload-status" role="status"></div>
+
+            <p class="modal-desc">
+                Upload PDF, TXT, Markdown, or DOCX (up to 10 MB). Documents are chunked, embedded, and indexed directly
+                into Pinecone.
+            </p>
+
+            <div class="field-group">
+                <label for="adminKey">Admin API Key</label>
+                <div class="input-with-toggle">
+                    <input id="adminKey" type="password" placeholder="Enter x-admin-key" autocomplete="off" />
+                    <button id="toggleKeyVis" type="button" class="toggle-vis" aria-label="Show or hide API key">
+                        Show
+                    </button>
+                </div>
+            </div>
+
+            <div class="field-group">
+                <label for="fileInput">Select Document</label>
+                <label class="dropzone" id="dropzone" for="fileInput">
+                    <input id="fileInput" type="file" accept=".pdf,.txt,.md,.docx" class="sr-only" />
+                    <span class="dropzone-icon" aria-hidden="true">
+                        <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+                            <path d="M12 16V4M12 4L7.5 8.5M12 4L16.5 8.5" stroke="currentColor" stroke-width="1.4"
+                                stroke-linecap="round" stroke-linejoin="round" />
+                            <path d="M4 17V18.5C4 19.6 4.9 20.5 6 20.5H18C19.1 20.5 20 19.6 20 18.5V17"
+                                stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+                        </svg>
+                    </span>
+                    <span class="dropzone-title" id="dropzoneTitle">Click to browse or drop a file here</span>
+                    <span class="dropzone-sub" id="dropzoneSub">PDF, DOCX, MD, or TXT · Maximum 10 MB</span>
+                </label>
+            </div>
+
+            <button id="uploadBtn" class="btn btn-amber btn-full btn-lg" type="button">
+                Index Document
+            </button>
+
+            <div id="uploadStatus" class="upload-status" role="status" aria-live="polite"></div>
         </div>
     </div>
 
