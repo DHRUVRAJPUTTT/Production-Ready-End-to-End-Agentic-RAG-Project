@@ -1,0 +1,28 @@
+# Secrets & local env
+.env
+.env.*
+*.env
+.secrets/
+*.pem
+*.key
+
+# Virtual environments & caches
+.venv/
+venv/
+Agentic_RAG/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local runtime artifacts & tests
+uploads/
+*.db
+*.sqlite
+tests/
+.git/
+.gitignore
+.vscode/
+.idea/
+README.md
