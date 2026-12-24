@@ -1,152 +1,373 @@
 # Enterprise IT Support Agentic RAG Copilot
 
-An AI-powered **IT Support Copilot** that answers employee questions from your **private company knowledge base first**, verifies whether the retrieved evidence is actually good enough, and falls back to **live web search only when needed**—with full step-by-step trace transparency, citations, and cloud audit logging.
+An AI-powered **Enterprise IT Support Copilot** that answers employee questions using a private company knowledge base first, evaluates retrieved evidence, and falls back to live web search when internal documentation is insufficient.
 
----
+Built with **LangGraph, LangChain, Groq, Pinecone, Hugging Face, Tavily, FastAPI, and AWS Lambda**, the application provides source transparency, execution traces, document ingestion, and cloud audit logging.
 
 ## At a Glance
 
-| Question | Answer |
-| :--- | :--- |
-| **What does it do?** | Answers enterprise IT support questions (VPN, MFA, password resets, laptops, vendor outages) using a self-correcting Agentic RAG pipeline. |
-| **Why "Agentic"?** | Instead of blindly answering from retrieved chunks, a **LangGraph** agent *routes*, *grades*, *rewrites*, and *decides* whether to answer from private docs, search the web, or abstain. |
-| **What makes it trustworthy?** | Every response shows its **source** (`Private KB`, `External Web`, or `Insufficient Evidence`), **citations**, **live reasoning trace**, and logs the execution to **AWS DynamoDB**. |
-| **Can I add my own docs?** | Yes—authenticated admins can upload `PDF`, `DOCX`, `MD`, or `TXT` files (up to 10 MB) right from the web UI or `POST /api/ingest`. |
+| Feature | Description |
+|---|---|
+| Private Knowledge First | Retrieves relevant company documents from Pinecone before considering external sources. |
+| Agentic Workflow | Uses LangGraph to route, retrieve, grade, rewrite, and decide how to answer questions. |
+| Evidence Evaluation | Evaluates retrieved context using the LLM before generating an answer. |
+| Web Fallback | Uses Tavily when private knowledge is insufficient. |
+| Source Transparency | Displays the selected source, citations, and execution trace. |
+| Document Ingestion | Allows authenticated administrators to upload PDF, DOCX, TXT, and MD documents. |
+| Audit Logging | Records questions, selected sources, timestamps, and execution traces in DynamoDB. |
+| Cloud Deployment | Runs as a Docker container on AWS Lambda behind API Gateway. |
 
----
-
-## How It Works (LangGraph Workflow)
+## How It Works
 
 ```mermaid
 flowchart TD
     Q["User Question"] --> R["1. Route Question"]
-    R -- "Casual chat" --> D["Direct Answer"]
-    R -- "IT / Policy" --> KB["2. Retrieve Private KB (Pinecone)"]
-    KB --> G1["3. Grade KB Evidence"]
-    G1 -- "Good" --> A1["Grounded Answer (Private KB)"]
-    G1 -- "Weak" --> W["4. Web Fallback (Tavily Search)"]
-    W --> G2["Grade Web Evidence"]
-    G2 -- "Good" --> A2["Grounded Answer (Web Search)"]
-    G2 -- "Weak & retries left" --> RW["5. Rewrite Query"]
+    R --> D["Direct Answer"]
+    R --> KB["2. Retrieve Private KB"]
+    KB --> G["3. Grade KB Evidence"]
+    G -->|Good| A["Generate Private KB Answer"]
+    G -->|Weak| W["4. Tavily Web Search"]
+    W --> WG["Grade Web Evidence"]
+    WG -->|Good| WA["Generate Web Answer"]
+    WG -->|Weak| RW["5. Rewrite Query"]
     RW --> KB
-    G2 -- "Max retries hit" --> INS["Insufficient Evidence"]
-    D & A1 & A2 & INS --> LOG["Log Execution to AWS DynamoDB"]
+    WG -->|Retries Exhausted| I["Insufficient Evidence"]
+    D --> L["Audit Logging"]
+    A --> L
+    WA --> L
+    I --> L
+    L --> DB["AWS DynamoDB"]
 ```
-
----
 
 ## Key Features
 
-- **Private Knowledge First** — Retrieves the top `k` (default `4`) semantically similar chunks from **Pinecone** using `sentence-transformers/all-MiniLM-L6-v2` (384-dim embeddings).
-- **Evidence Grading & Self-Correction** — Uses **Groq** LLM structured JSON grading to filter weak context, rewrite queries, and retry (up to `MAX_RETRIES`, default `2`).
-- **Controlled Web Fallback** — Calls **Tavily** web search only when internal documentation cannot answer the question.
-- **Admin-Secured Document Ingestion** — Uploads `PDF`, `DOCX`, `TXT`, or `MD` files (max 10 MB), splits them into 900-char chunks (120-char overlap), embeds them, and indexes them into Pinecone via `x-admin-key`.
-- **Cloud Audit Logging** — Records every query, chosen source, UTC timestamp, and execution trace in **AWS DynamoDB**.
-- **Interactive Web Studio** — FastAPI + Jinja2 frontend featuring a Mocha Brown / Champagne Gold / Burnt Amber editorial design, Markdown rendering (sanitized with DOMPurify), live **Agent Trace** inspector, drag-and-drop upload modal, and responsive mobile layout.
+### 1. Private Knowledge First
+- Uses Pinecone as the vector database.
+- Retrieves the top `k` semantically relevant document chunks.
+- Uses `sentence-transformers/all-MiniLM-L6-v2` embeddings.
+- Embedding dimension: 384.
+- Default retrieval count: `TOP_K=4`.
 
----
+### 2. Evidence Grading and Self-Correction
+- Uses LangGraph to orchestrate the RAG workflow.
+- Evaluates whether retrieved evidence is sufficient to answer the question.
+- Uses plain-text `GOOD` / `WEAK` grading responses.
+- Rewrites queries and retries retrieval when evidence is insufficient.
+- Default maximum retries: `MAX_RETRIES=2`.
+
+### 3. Controlled Web Fallback
+- Uses Tavily Search API.
+- Invokes web search when private knowledge does not provide sufficient evidence.
+- Evaluates web evidence before generating the final answer.
+- Returns an insufficient-evidence response when reliable evidence cannot be found.
+
+### 4. Admin-Secured Document Ingestion
+- Supports PDF, DOCX, TXT, and MD files.
+- Maximum upload size: 10 MB.
+- Splits documents into chunks of approximately 900 characters with 120-character overlap.
+- Generates embeddings and stores document vectors in Pinecone.
+- Protects ingestion using the `x-admin-key` HTTP header.
+
+### 5. Cloud Audit Logging
+Stores execution information in AWS DynamoDB, including:
+- User question.
+- Selected answer source.
+- UTC timestamp.
+- Execution trace.
+- Request status.
+
+### 6. Interactive Web Studio
+- FastAPI and Jinja2 frontend.
+- Responsive chat interface.
+- Markdown answer rendering.
+- DOMPurify sanitization.
+- Live Agent Trace inspector.
+- Drag-and-drop document upload.
+- Mocha Brown, Champagne Gold, and Burnt Amber visual theme.
 
 ## Tech Stack
 
 | Layer | Technology |
-| :--- | :--- |
-| **Agent Orchestration** | LangGraph, LangChain |
-| **LLM** | Groq (`openai/gpt-oss-20b` default, configurable) |
-| **Embeddings & Vector DB** | Hugging Face `all-MiniLM-L6-v2` (384-dim), Pinecone (Serverless) |
-| **Web Search Fallback** | Tavily Search API |
-| **Backend API** | FastAPI, Uvicorn, Pydantic Settings |
-| **Document Loaders** | PyPDF, python-docx, TextLoader, RecursiveCharacterTextSplitter |
-| **Audit Database** | AWS DynamoDB (`boto3`) |
-| **Frontend** | HTML5, CSS3, Vanilla JS, Jinja2, Marked, DOMPurify |
-
----
+|---|---|
+| Agent Orchestration | LangGraph, LangChain |
+| LLM | Groq (`openai/gpt-oss-20b`) |
+| Embeddings | Hugging Face Sentence Transformers |
+| Vector Database | Pinecone Serverless |
+| Web Search | Tavily |
+| Backend | FastAPI, Uvicorn, Pydantic Settings |
+| Document Processing | PyPDF, python-docx, TextLoader |
+| Audit Database | AWS DynamoDB |
+| Cloud Compute | AWS Lambda |
+| Container Registry | AWS ECR |
+| API Gateway | AWS API Gateway HTTP API |
+| Frontend | HTML5, CSS3, JavaScript, Jinja2 |
+| Markdown Rendering | Marked, DOMPurify |
 
 ## Project Structure
 
 ```text
 Agentic_RAG_Project/
+│
 ├── app/
-│   ├── main.py                 # FastAPI app, static/template mounting, DynamoDB startup check
+│   ├── main.py
 │   ├── api/
-│   │   └── routes.py           # /api/health, /api/chat, /api/ingest endpoints
+│   │   └── routes.py
 │   ├── core/
-│   │   ├── config.py           # Pydantic settings loaded from .env
-│   │   └── logging.py          # Logging configuration
+│   │   ├── config.py
+│   │   └── logging.py
 │   ├── rag/
-│   │   ├── state.py            # LangGraph state & structured output schemas
-│   │   ├── vectorstore.py      # Pinecone index setup, embeddings, retriever
-│   │   └── workflow.py         # Full Agentic RAG graph & ask() entrypoint
+│   │   ├── state.py
+│   │   ├── vectorstore.py
+│   │   └── workflow.py
 │   └── services/
-│       ├── ingestion.py        # File loading (.pdf, .docx, .md, .txt) & chunking
-│       └── audit.py            # AWS DynamoDB audit table verification & writer
+│       ├── ingestion.py
+│       └── audit.py
+│
 ├── data/
-│   └── sample_kb/              # Sample IT handbook & service desk runbook
+│   └── sample_kb/
+│
 ├── static/
-│   ├── css/style.css           # Editorial luxury design system
-│   └── js/app.js               # Chat, trace inspector, health check & upload modal logic
+│   ├── css/
+│   │   └── style.css
+│   └── js/
+│       └── app.js
+│
 ├── templates/
-│   └── index.html              # Single-page Copilot Studio UI
-├── ingest_sample_kb.py         # One-command script to index data/sample_kb/ into Pinecone
-├── run.py                      # Starts Uvicorn dev server on http://127.0.0.1:8000
-├── test_dynamodb.py            # Standalone DynamoDB connectivity check
-├── requirements.txt            # Python dependencies
-└── .env                        # Environment variables (never commit!)
+│   └── index.html
+│
+├── ingest_sample_kb.py
+├── upload_document.py
+├── aws_lambda_tests.py
+├── test_dynamodb.py
+├── run.py
+├── requirements.txt
+├── Dockerfile
+├── .dockerignore
+├── .env
+└── README.md
 ```
 
----
+## Quick Start: Local Development
 
-## Quick Start
+### 1. Clone the Repository
 
-### 1. Create & Activate a Virtual Environment
+```powershell
+git clone https://github.com/DHRUVRAJPUTTT/Production-Ready-End-to-End-Agentic-RAG-Project.git
+
+cd Production-Ready-End-to-End-Agentic-RAG-Project
+```
+
+### 2. Create and Activate a Virtual Environment
 
 ```powershell
 python -m venv .venv
+
 .venv\Scripts\Activate.ps1
+
 pip install -r requirements.txt
 ```
 
-### 2. Configure Environment Variables
+### 3. Configure Environment Variables
 
-Create a `.env` file in the project root:
+Create a `.env` file in the project root.
 
 | Variable | Description | Default |
-| :--- | :--- | :--- |
-| `GROQ_API_KEY` | Groq API key for LLM routing, grading & generation | *(required)* |
-| `GROQ_MODEL` | Groq model ID | `openai/gpt-oss-20b` |
-| `TAVILY_API_KEY` | Tavily API key for web search fallback | *(required)* |
-| `PINECONE_API_KEY` | Pinecone API key | *(required)* |
-| `PINECONE_INDEX_NAME` | Pinecone index name (auto-created if missing) | `fde-it-support-rag` |
-| `PINECONE_NAMESPACE` | Namespace for company KB vectors | `company-it-kb` |
-| `ADMIN_API_KEY` | Secret required in `x-admin-key` header for `/api/ingest` | `change-me` *(must change)* |
-| `AWS_REGION` | AWS region for DynamoDB | `ap-south-1` |
-| `DYNAMODB_AUDIT_TABLE` | Existing DynamoDB table name for audit logs | `enterprise-copilot-audit` |
-| `TOP_K` | Number of chunks retrieved per KB query | `4` |
-| `MAX_RETRIES` | Max query-rewrite retries when evidence is weak | `2` |
+|---|---|---|
+| `GROQ_API_KEY` | Groq API key | Required |
+| `GROQ_MODEL` | Groq model identifier | `openai/gpt-oss-20b` |
+| `TAVILY_API_KEY` | Tavily API key | Required |
+| `PINECONE_API_KEY` | Pinecone API key | Required |
+| `PINECONE_INDEX_NAME` | Pinecone index | `fde-it-support-rag` |
+| `PINECONE_NAMESPACE` | Pinecone namespace | `company-it-kb` |
+| `ADMIN_API_KEY` | Admin authentication secret | Must be changed |
+| `DYNAMODB_AUDIT_TABLE` | DynamoDB audit table | `enterprise-copilot-audit` |
+| `TOP_K` | Number of retrieved chunks | `4` |
+| `MAX_RETRIES` | Maximum retrieval retries | `2` |
+| `EMBEDDING_MODEL` | Embedding model identifier or local model path | `sentence-transformers/all-MiniLM-L6-v2` |
+| `UPLOAD_DIR` | Document upload directory | `uploads` |
+| `APP_ENV` | Application environment | `development` |
 
-> **AWS Credentials:** `boto3` uses the standard AWS credential chain (environment variables, `~/.aws/credentials`, or IAM role). Ensure the DynamoDB table exists with partition key `audit_id`.
+**Important:** Never commit `.env` or expose API keys in source code, screenshots, logs, or GitHub.
 
-### 3. Index the Sample Knowledge Base
+AWS credentials should be configured through the standard AWS credential chain or an appropriate IAM execution role.
+
+### 4. Index the Sample Knowledge Base
 
 ```powershell
 python ingest_sample_kb.py
 ```
 
-This loads the markdown files in `data/sample_kb/`, chunks them, generates 384-dim embeddings, and uploads them to Pinecone.
+This loads the sample documents, splits them into chunks, generates embeddings, and uploads vectors to Pinecone.
 
-### 4. Run the Application
+### 5. Start the Application
 
 ```powershell
 python run.py
 ```
 
-Open **http://127.0.0.1:8000** in your browser. Interactive API docs are also available at **http://127.0.0.1:8000/docs**.
+Open:
 
----
+- Application: http://127.0.0.1:8000
+- API documentation: http://127.0.0.1:8000/docs
+- Health check: http://127.0.0.1:8000/api/health
+
+## Docker Deployment
+
+### 1. Build the Docker Image
+
+```powershell
+docker build -t agentic-rag-copilot:latest .
+```
+
+### 2. Run the Container Locally
+
+```powershell
+docker run --rm -p 8080:8080 --env-file .env agentic-rag-copilot:latest
+```
+
+Verify the health endpoint:
+
+```powershell
+Invoke-WebRequest -Uri "http://localhost:8080/api/health" -UseBasicParsing
+```
+
+## AWS Deployment
+
+The production application is deployed using:
+
+- AWS ECR for Docker image storage.
+- AWS Lambda for container execution.
+- AWS API Gateway for HTTP routing.
+- AWS DynamoDB for audit logging.
+- Pinecone for vector storage.
+
+### 1. Create an ECR Repository
+
+Create a private ECR repository named:
+
+```text
+agentic-rag-copilot
+```
+
+Configure repository tag mutability according to your deployment strategy. If using immutable tags, publish a new version tag for each image rather than overwriting `latest`.
+
+### 2. Authenticate Docker with ECR
+
+Replace the account ID and region if deploying to another AWS account.
+
+```powershell
+aws ecr get-login-password `
+  --region ap-south-1 `
+  --profile agenticrag |
+docker login `
+  --username AWS `
+  --password-stdin 111200748159.dkr.ecr.ap-south-1.amazonaws.com
+```
+
+### 3. Build the Lambda-Compatible Image
+
+For AWS Lambda x86_64:
+
+```powershell
+docker build `
+  --platform linux/amd64 `
+  --provenance=false `
+  --sbom=false `
+  -t agentic-rag-copilot:latest .
+```
+
+### 4. Tag the Image
+
+```powershell
+docker tag agentic-rag-copilot:latest `
+  111200748159.dkr.ecr.ap-south-1.amazonaws.com/agentic-rag-copilot:latest
+```
+
+For immutable repositories, use a unique version tag instead of `latest`.
+
+### 5. Push the Image to ECR
+
+```powershell
+docker push `
+  111200748159.dkr.ecr.ap-south-1.amazonaws.com/agentic-rag-copilot:latest
+```
+
+### 6. Create and Configure AWS Lambda
+
+Create a Lambda function with:
+
+| Configuration | Value |
+|---|---|
+| Function name | `agentic-rag-copilot` |
+| Package type | Container image |
+| Architecture | `x86_64` |
+| Timeout | 120 seconds |
+| Memory | 3008 MB |
+| Ephemeral storage | 2048 MB |
+
+Configure the Lambda execution role with the required permissions, including DynamoDB access and CloudWatch logging. Ensure the ECR repository policy permits Lambda to retrieve the container image.
+
+### 7. Configure Lambda Environment Variables
+
+Navigate to:
+
+`AWS Console → Lambda → agentic-rag-copilot → Configuration → Environment variables`
+
+Configure:
+
+| Key | Value |
+|---|---|
+| `GROQ_MODEL` | `openai/gpt-oss-20b` |
+| `PINECONE_INDEX_NAME` | `fde-it-support-rag` |
+| `PINECONE_NAMESPACE` | `company-it-kb` |
+| `EMBEDDING_MODEL` | `/var/task/models/all-MiniLM-L6-v2` |
+| `DYNAMODB_AUDIT_TABLE` | `enterprise-copilot-audit` |
+| `UPLOAD_DIR` | `/tmp/uploads` |
+| `APP_ENV` | `production` |
+| `GROQ_API_KEY` | Your Groq API key |
+| `TAVILY_API_KEY` | Your Tavily API key |
+| `PINECONE_API_KEY` | Your Pinecone API key |
+| `ADMIN_API_KEY` | Your strong admin secret |
+
+The Lambda execution role should provide AWS permissions. Do not hardcode AWS credentials in the application.
+
+### 8. Update Lambda After Publishing a New Image
+
+```powershell
+aws lambda update-function-code `
+  --function-name agentic-rag-copilot `
+  --image-uri 111200748159.dkr.ecr.ap-south-1.amazonaws.com/agentic-rag-copilot:latest `
+  --region ap-south-1 `
+  --profile agenticrag
+```
+
+Wait for deployment completion:
+
+```powershell
+aws lambda wait function-updated `
+  --function-name agentic-rag-copilot `
+  --region ap-south-1 `
+  --profile agenticrag
+```
+
+## Production Application
+
+**Live Application:**
+
+https://jkdqd4m2yf.execute-api.ap-south-1.amazonaws.com/
+
+**Health Endpoint:**
+
+https://jkdqd4m2yf.execute-api.ap-south-1.amazonaws.com/api/health
 
 ## API Reference
 
-### `GET /api/health`
-Checks whether the service is online.
+### GET `/api/health`
+
+Checks whether the application is running.
+
+Example response:
+
 ```json
 {
   "status": "ok",
@@ -154,99 +375,146 @@ Checks whether the service is online.
 }
 ```
 
-### `POST /api/chat`
-Runs a question through the Agentic RAG workflow and logs the execution to DynamoDB.
+### POST `/api/chat`
 
-**Request:**
+Submits a question to the Agentic RAG workflow.
+
+Request:
+
 ```json
 {
   "question": "How do I connect to the company VPN?"
 }
 ```
-*(Length: `2`–`3000` characters)*
 
-**Response:**
+Example response:
+
 ```json
 {
-  "answer": "...",
+  "answer": "Answer generated from retrieved evidence...",
   "source_used": "private_kb",
-  "trace": ["Router → KB", "Private KB retrieval → 4 chunks", "KB evidence grade → GOOD", "Answer generation → PRIVATE KB"],
-  "citations": [{ "title": "company_it_handbook.md", "url": "", "type": "private_kb" }],
+  "trace": [
+    "Router → KB",
+    "Private KB retrieval → 4 chunks",
+    "KB evidence grade → GOOD",
+    "Answer generation → PRIVATE KB"
+  ],
+  "citations": [
+    {
+      "title": "company_it_handbook.md",
+      "url": "",
+      "type": "private_kb"
+    }
+  ],
   "rewritten_query": "How do I connect to the company VPN?"
 }
 ```
 
-### `POST /api/ingest`
-Uploads, chunks, embeds, and indexes a company document into Pinecone.
+### POST `/api/ingest`
 
-- **Header:** `x-admin-key: <ADMIN_API_KEY>`
-- **Body:** `multipart/form-data` with `file` (`.pdf`, `.txt`, `.md`, or `.docx`, max `10 MB`)
+Uploads and indexes a company document.
 
-**Response:**
+Header:
+
+```text
+x-admin-key: YOUR_ADMIN_API_KEY
+```
+
+Request body:
+
+`multipart/form-data` containing a `file` field.
+
+Supported extensions:
+
+- `.pdf`
+- `.docx`
+- `.txt`
+- `.md`
+
+Maximum file size: 10 MB.
+
+Example response:
+
 ```json
 {
   "message": "Document indexed successfully",
   "original_filename": "vpn_guide.pdf",
-  "stored_filename": "<uuid>.pdf",
+  "stored_filename": "generated-file-id.pdf",
   "file_size_bytes": 124830,
   "chunks_created": 14,
   "vectors_created": 14
 }
 ```
 
+## Testing
+
+### Local Testing
+
+Run the application:
+
+```powershell
+python run.py
+```
+
+### AWS Lambda Testing
+
+Use:
+
+```powershell
+python aws_lambda_tests.py
+```
+
+### Verify CloudWatch Logs
+
+```powershell
+aws logs tail /aws/lambda/agentic-rag-copilot `
+  --since 10m `
+  --region ap-south-1 `
+  --profile agenticrag
+```
+
+### Recommended Test Cases
+
+| Test | Expected Behavior |
+|---|---|
+| Question answered by internal documentation | `private_kb` |
+| Question not answered by internal documentation but supported online | `web_search` |
+| Question with insufficient evidence | Insufficient-evidence response |
+| Casual conversation | Direct response |
+| Admin uploads a supported document | Document indexed successfully |
+| Invalid admin key | Upload rejected |
+| Health endpoint request | HTTP 200 |
+
+## Security Considerations
+
+- Never commit `.env` files or API keys to Git.
+- Use strong, unique API keys and rotate exposed credentials.
+- Keep the admin ingestion endpoint protected.
+- Validate document extensions and file sizes.
+- Use IAM roles for AWS service access.
+- Restrict DynamoDB permissions to the resources required by the application.
+- Sanitize rendered Markdown using DOMPurify.
+- Avoid logging API keys, passwords, or other secrets.
+- Use HTTPS for production API communication.
+
+## Future Improvements
+
+- Add authentication and role-based access control for employees.
+- Add document-level access permissions.
+- Improve retrieval using hybrid search and reranking.
+- Add automated evaluation of answer quality and retrieval accuracy.
+- Add monitoring, metrics, and alerting.
+- Add CI/CD automation for Docker builds and Lambda deployments.
+
+## Author
+
+**Dhruv Rajput**
+
+- LinkedIn: https://www.linkedin.com/in/dhruvrajput2007/
+- GitHub: https://github.com/DHRUVRAJPUTTT
+
 ---
 
-## Security Notes
-
-- Never commit `.env` or API keys to Git.
-- Always set a strong `ADMIN_API_KEY`—`/api/ingest` rejects requests while it remains `"change-me"` or empty.
-- Upload filenames are replaced with server-generated UUIDs and validated by extension and size (10 MB limit).
-- Markdown answers are sanitized client-side with **DOMPurify** before rendering.
-
-
-# Pushing DOCKER Image to AWS ECR 
-Building DockerFile (Docker Image) :  docker build -t agentic-rag-copilot .
-
-After the Build Succeeds :
-docker run --rm -p 8080:8080 --env-file .env agentic-rag-copilot
-
-After the Container is Running : Check whether all components work.
-
-ON AWS : Create a private , immutable , ECR repository:Successfully created private repository, agentic-rag-copilot(repository name) !
-
-Open The Created repository and go on "View Push Commands" and paste the commands in your powershell
--> Check Whether the IAM user has the permissions to push the docker image to the ECR repository (Error: Unable to locate the credential provider ... -> Make sure you have logged in to ECR)
-
-then TAG the image : docker push AWSACCOUNTID.dkr.ecr.ap-south-1.amazonaws.com/agentic-rag-copilot:latest
-
-Push the Image to ECR: docker push AWSACCOUNTID.dkr.ecr.ap-south-1.amazonaws.com/agentic-rag-copilot:latest
-
-# AWS LAMBDA
--> Create a Lambda EventFunction and choose "Container image" , name the function and select the Container Image URI with latest tag, create the function.
-
--> Configure the lambda execution role : give access to ECR and DynamoDB.
-
--> Configure General Lambda Configurations like:
-What does Timeout = 2 minutes mean?
-Timeout is the maximum time AWS Lambda allows your application to execute one invocation before AWS forcibly stops it.
-
-### Next step: Configure environment variables :
-
-Lambda → agentic-rag-copilot → Configuration → Environment variables → Edit
-
-Add these variables:
-Key	Value
-GROQ_MODEL	openai/gpt-oss-20b
-PINECONE_INDEX_NAME	fde-it-support-rag
-PINECONE_NAMESPACE	company-it-kb
-EMBEDDING_MODEL	sentence-transformers/all-MiniLM-L6-v2
-DYNAMODB_AUDIT_TABLE	enterprise-copilot-audit
-UPLOAD_DIR	/tmp/uploads
-APP_ENV	production
-
-### Test the LambdaFunction as given in file aws_lambda_tests.py
-
-
-
-
-
+**Project:** Enterprise IT Support Agentic RAG Copilot  
+**Architecture:** Agentic Retrieval-Augmented Generation  
+**Deployment:** AWS Lambda + Docker + API Gateway
