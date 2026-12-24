@@ -202,3 +202,51 @@ Uploads, chunks, embeds, and indexes a company document into Pinecone.
 - Always set a strong `ADMIN_API_KEY`—`/api/ingest` rejects requests while it remains `"change-me"` or empty.
 - Upload filenames are replaced with server-generated UUIDs and validated by extension and size (10 MB limit).
 - Markdown answers are sanitized client-side with **DOMPurify** before rendering.
+
+
+# Pushing DOCKER Image to AWS ECR 
+Building DockerFile (Docker Image) :  docker build -t agentic-rag-copilot .
+
+After the Build Succeeds :
+docker run --rm -p 8080:8080 --env-file .env agentic-rag-copilot
+
+After the Container is Running : Check whether all components work.
+
+ON AWS : Create a private , immutable , ECR repository:Successfully created private repository, agentic-rag-copilot(repository name) !
+
+Open The Created repository and go on "View Push Commands" and paste the commands in your powershell
+-> Check Whether the IAM user has the permissions to push the docker image to the ECR repository (Error: Unable to locate the credential provider ... -> Make sure you have logged in to ECR)
+
+then TAG the image : docker push AWSACCOUNTID.dkr.ecr.ap-south-1.amazonaws.com/agentic-rag-copilot:latest
+
+Push the Image to ECR: docker push AWSACCOUNTID.dkr.ecr.ap-south-1.amazonaws.com/agentic-rag-copilot:latest
+
+# AWS LAMBDA
+-> Create a Lambda EventFunction and choose "Container image" , name the function and select the Container Image URI with latest tag, create the function.
+
+-> Configure the lambda execution role : give access to ECR and DynamoDB.
+
+-> Configure General Lambda Configurations like:
+What does Timeout = 2 minutes mean?
+Timeout is the maximum time AWS Lambda allows your application to execute one invocation before AWS forcibly stops it.
+
+### Next step: Configure environment variables :
+
+Lambda → agentic-rag-copilot → Configuration → Environment variables → Edit
+
+Add these variables:
+Key	Value
+GROQ_MODEL	openai/gpt-oss-20b
+PINECONE_INDEX_NAME	fde-it-support-rag
+PINECONE_NAMESPACE	company-it-kb
+EMBEDDING_MODEL	sentence-transformers/all-MiniLM-L6-v2
+DYNAMODB_AUDIT_TABLE	enterprise-copilot-audit
+UPLOAD_DIR	/tmp/uploads
+APP_ENV	production
+
+### Test the LambdaFunction as given in file aws_lambda_tests.py
+
+
+
+
+

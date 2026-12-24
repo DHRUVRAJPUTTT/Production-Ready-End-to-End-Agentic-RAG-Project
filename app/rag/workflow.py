@@ -70,11 +70,134 @@ def add_trace(state: AgentState, message: str):
 
 
 # --------------------------------------------------
+# 3A. Deterministic Special and Identity Responses
+# --------------------------------------------------
+
+def normalize_question(question: str) -> str:
+    import re
+
+    question = question.lower().strip()
+    question = re.sub(r"[^a-z0-9\s]", " ", question)
+    return " ".join(question.split())
+
+
+def match_special_response(question: str):
+    q = normalize_question(question)
+
+    # Special response: Most beautiful girl
+    beautiful_keywords = [
+        "beautiful", "pretty", "gorgeous", "prettiest",
+        "lovely", "charming", "adorable", "amazing",
+        "wonderful"
+    ]
+
+    if (
+        "girl" in q
+        and any(word in q for word in beautiful_keywords)
+    ):
+        return "Pakshi ki maa"
+
+    # Special response: Blackforest / Chussad / Vape
+    blackforest_match = (
+        "blackforest" in q
+        and (
+            "chussad" in q
+            or "vape" in q
+        )
+    )
+
+    daksh_vape_match = (
+        "daksh" in q
+        and (
+            "vape" in q
+            or "fuk" in q
+        )
+    )
+
+    vape_god_match = (
+        "vape god" in q
+        or "vape chussad" in q
+    )
+
+    if blackforest_match or daksh_vape_match or vape_god_match:
+        return "Daksh Hooda bhen da Foodahh"
+
+    # Special response: Bhai kuch pada hai
+    if (
+        "kuch" in q
+        and (
+            "pada" in q
+            or "padha" in q
+            or "fukado" in q
+        )
+    ):
+        return "bhai merepe khud kuch nhi pda , mujhe laga tere paas"
+
+    return None
+
+
+def is_identity_question(question: str) -> bool:
+    q = normalize_question(question)
+
+    identity_phrases = [
+        "who are you",
+        "who are u",
+        "what are you",
+        "what r u",
+        "who made you",
+        "who made u",
+        "who created you",
+        "who created u",
+        "who developed you",
+        "who developed u",
+        "who is your creator",
+        "who is your developer",
+        "who is your owner",
+        "who trained you",
+        "who trained u",
+        "who is behind this bot",
+        "tell me about your developer",
+        "tell me about your creator",
+        "your creator",
+        "your developer",
+        "your owner",
+        "your training",
+    ]
+
+    return any(phrase in q for phrase in identity_phrases)
+
+
+# --------------------------------------------------
 # 4. Route User Question
 # --------------------------------------------------
 
 def route_question(state: AgentState):
 
+    question = state["question"]
+
+    # Priority 1: Special predefined responses
+    special = match_special_response(question)
+
+    if special is not None:
+        return {
+            "source_used": "special",
+            "trace": add_trace(
+                state,
+                "Router → SPECIAL RESPONSE",
+            ),
+        }
+
+    # Priority 2: Bot identity and creator questions
+    if is_identity_question(question):
+        return {
+            "source_used": "identity",
+            "trace": add_trace(
+                state,
+                "Router → BOT IDENTITY",
+            ),
+        }
+
+    # Priority 3: Existing LLM router
     router = llm().with_structured_output(
         RouteDecision,
         method="json_mode",
@@ -83,23 +206,27 @@ def route_question(state: AgentState):
     decision = router.invoke(f"""
 You route messages for an enterprise IT support assistant.
 
-Use kb for questions about:
-- Company IT policies
-- VPN
-- Password reset
-- MFA
-- Laptop setup
-- Software access
-- Security
-- Email
-- Devices
-- Troubleshooting
-- Technology support
+Use kb for:
+- Company IT policies and procedures.
+- VPN, password reset, MFA and security.
+- Laptop setup and troubleshooting.
+- Software, email and device support.
+- Questions about uploaded documents.
+- Questions about information stored in the private
+  company knowledge base.
+- Questions asking what a document contains.
+- Any substantive question that may require company
+  knowledge or document retrieval.
 
-Use direct only for greetings, thanks, or casual chat
-that needs no company knowledge.
+Use direct ONLY for:
+- Greetings.
+- Thanks.
+- Simple casual conversation.
+- Messages that clearly need no external or company knowledge.
 
-Question: {state['question']}
+When uncertain, choose kb.
+
+Question: {question}
 
 Return valid JSON like {{"route":"kb"}}.
 """)
@@ -115,13 +242,25 @@ Return valid JSON like {{"route":"kb"}}.
 
 def route_after_router(
     state: AgentState,
-) -> Literal["retrieve_kb", "direct_answer"]:
+) -> Literal[
+    "special_answer",
+    "identity_answer",
+    "retrieve_kb",
+    "direct_answer",
+]:
 
-    return (
-        "retrieve_kb"
-        if state["source_used"] == "kb"
-        else "direct_answer"
-    )
+    route = state["source_used"]
+
+    if route == "special":
+        return "special_answer"
+
+    if route == "identity":
+        return "identity_answer"
+
+    if route == "kb":
+        return "retrieve_kb"
+
+    return "direct_answer"
 
 
 # --------------------------------------------------
@@ -149,10 +288,15 @@ def retrieve_kb(state: AgentState):
 
 def grade_kb(state: AgentState):
 
-    grader = llm().with_structured_output(
-        EvidenceGrade,
-        method="json_mode",
-    )
+    # If no documents were retrieved, use web fallback.
+    if not state["kb_docs"]:
+        return {
+            "kb_grade": "weak",
+            "trace": add_trace(
+                state,
+                "KB evidence grade → WEAK (no documents retrieved)",
+            ),
+        }
 
     context = "\n\n".join(
         f"Source: {doc.metadata.get('source', 'unknown')}\n"
@@ -160,29 +304,39 @@ def grade_kb(state: AgentState):
         for doc in state["kb_docs"]
     )
 
-    grade = grader.invoke(f"""
-You grade evidence for an enterprise IT support assistant.
+    # Ask for plain text instead of structured JSON.
+    response = llm().invoke(f"""
+You are an evidence relevance evaluator.
+
+Determine whether the supplied knowledge base documents
+contain information that directly helps answer the question.
 
 Question:
 {state['question']}
 
-Private company knowledge base evidence:
+Retrieved documents:
 {context}
 
-Return good only if the evidence is sufficient to answer
-confidently and specifically.
-
-Otherwise return weak.
-
-Return JSON:
-{{"grade":"good"}} or {{"grade":"weak"}}
+Rules:
+- Return GOOD if the documents contain relevant information.
+- Return WEAK if they do not contain relevant information.
+- Return exactly one word: GOOD or WEAK.
+- Do not provide explanations or Markdown.
 """)
 
+    result = response.content.strip().upper()
+
+    grade = (
+        "good"
+        if result.startswith("GOOD")
+        else "weak"
+    )
+
     return {
-        "kb_grade": grade.grade,
+        "kb_grade": grade,
         "trace": add_trace(
             state,
-            f"KB evidence grade → {grade.grade.upper()}",
+            f"KB evidence grade → {grade.upper()}",
         ),
     }
 
@@ -450,6 +604,54 @@ def direct_answer(state: AgentState):
 
 
 # --------------------------------------------------
+# 12A. Special Predefined Response
+# --------------------------------------------------
+
+def special_answer(state: AgentState):
+
+    answer = match_special_response(
+        state["question"]
+    )
+
+    return {
+        "answer": answer,
+        "source_used": "special_response",
+        "trace": add_trace(
+            state,
+            "Special response → PREDEFINED ANSWER",
+        ),
+    }
+
+
+# --------------------------------------------------
+# 12B. Bot Identity Response
+# --------------------------------------------------
+
+def identity_answer(state: AgentState):
+
+    answer = """I am an Agentic RAG Bot, developed and trained by Dhruv Rajput in December 2026.
+
+My creator and developer is Dhruv Rajput.
+
+You can connect with my creator here:
+
+LinkedIn: https://www.linkedin.com/in/dhruvrajput2007/
+
+GitHub: https://github.com/DHRUVRAJPUTTT
+
+I am designed to provide intelligent, context-aware answers using Retrieval-Augmented Generation and agentic AI workflows."""
+
+    return {
+        "answer": answer,
+        "source_used": "identity_response",
+        "trace": add_trace(
+            state,
+            "Identity response → PREDEFINED ANSWER",
+        ),
+    }
+
+
+# --------------------------------------------------
 # 13. Handle Insufficient Evidence
 # --------------------------------------------------
 
@@ -480,6 +682,8 @@ def build_graph():
 
     nodes = {
         "route_question": route_question,
+        "special_answer": special_answer,
+        "identity_answer": identity_answer,
         "retrieve_kb": retrieve_kb,
         "grade_kb": grade_kb,
         "search_web": search_web,
@@ -502,6 +706,8 @@ def build_graph():
         "route_question",
         route_after_router,
         {
+            "special_answer": "special_answer",
+            "identity_answer": "identity_answer",
             "retrieve_kb": "retrieve_kb",
             "direct_answer": "direct_answer",
         },
@@ -540,6 +746,8 @@ def build_graph():
     graph.add_edge("generate_from_web", END)
     graph.add_edge("direct_answer", END)
     graph.add_edge("insufficient", END)
+    graph.add_edge("special_answer", END)
+    graph.add_edge("identity_answer", END)
 
     return graph.compile()
 

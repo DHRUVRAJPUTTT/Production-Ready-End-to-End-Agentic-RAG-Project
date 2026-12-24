@@ -18,7 +18,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     AWS_LWA_READINESS_CHECK_PATH=/api/health \
     AWS_LWA_INVOKE_MODE=buffered \
     UPLOAD_DIR=/tmp/uploads \
-    EMBEDDING_MODEL=/opt/models/all-MiniLM-L6-v2
+    EMBEDDING_MODEL=/var/task/models/all-MiniLM-L6-v2
 
 WORKDIR /var/task
 
@@ -30,10 +30,14 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 # Pre-bake the 384-dim embedding model into the image so cold starts never hit HF Hub
-# and read-only Lambda filesystems never fail on cache lock files
+# and read-only Lambda filesystems never fail on cache lock files.
+# chmod: the weights are saved as root-only (0600), but Lambda runs as a non-root user.
+# rm: drops the duplicate download cache, which is not read at runtime.
 RUN python -c "from sentence_transformers import SentenceTransformer; \
     m = SentenceTransformer('sentence-transformers/all-MiniLM-L6-v2'); \
-    m.save('/opt/models/all-MiniLM-L6-v2')"
+    m.save('/var/task/models/all-MiniLM-L6-v2')" \
+    && chmod -R a+rX /var/task/models \
+    && rm -rf /root/.cache/huggingface
 
 # Copy application source
 COPY app ./app

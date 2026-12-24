@@ -105,7 +105,10 @@ def ensure_index():
                 "Do not delete the existing index automatically."
             )
 
-    return pc.Index(settings.pinecone_index_name)
+    return pc.Index(
+        name=settings.pinecone_index_name,
+        pool_threads=1,
+    )
 
 
 def get_vectorstore():
@@ -126,8 +129,7 @@ def get_vectorstore():
         )
 
     return _vectorstore
-
-
+       
 def get_retriever():
     """
     Return a retriever configured with the project's top-k setting.
@@ -145,4 +147,4 @@ def add_documents(chunks):
   #IN FUTURE IF WE WANT TO ADD ANY NEW DOCUMENTS IN OUR DOCUMENTATION , WE CAN USE THIS FUNCTION : "add_documents"
     store = get_vectorstore()
 
-    return store.add_documents(chunks)
+    return store.add_documents(chunks, async_req=False)

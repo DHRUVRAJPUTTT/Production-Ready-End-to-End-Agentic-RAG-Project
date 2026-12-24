@@ -16,7 +16,8 @@
 
 # Setting that question a user sends should have min_length =2 and max_length=3000
 
-
+import os
+#from app.core.config import get_settings
 import logging
 import secrets
 from pathlib import Path
@@ -33,7 +34,7 @@ from pydantic import BaseModel, Field
 
 from app.core.config import get_settings
 from app.rag.workflow import ask
-from app.rag.vectorstore import add_documents
+from app.rag.vectorstore import add_documents, get_embeddings
 from app.services.ingestion import (
     load_file,
     chunk_documents,
@@ -66,7 +67,58 @@ class ChatRequest(BaseModel):
         description="Question submitted to the IT support copilot",
     )
 
+# --------------------------------------------------
+# TEMPORARY: Embedding Model Diagnostic
+# --------------------------------------------------
 
+@router.get("/debug/model")
+def debug_model():
+
+    model_path = settings.embedding_model
+
+    return {
+        "model_path": model_path,
+        "directory_exists": os.path.isdir(model_path),
+        "model_file_exists": os.path.isfile(
+            os.path.join(model_path, "model.safetensors")
+        ),
+        "directory_contents": (
+            os.listdir(model_path)
+            if os.path.isdir(model_path)
+            else []
+        ),
+    }
+
+    # --------------------------------------------------
+# TEMPORARY: Actual Embedding Loader Test
+# --------------------------------------------------
+
+@router.get("/debug/embedding")
+def debug_embedding():
+
+    try:
+        embeddings = get_embeddings()
+
+        test_vector = embeddings.embed_query(
+            "Test embedding from AWS Lambda"
+        )
+
+        return {
+            "status": "success",
+            "model_path": settings.embedding_model,
+            "embedding_dimension": len(test_vector),
+            "model_loaded": True,
+        }
+
+    except Exception:
+        logger.exception("Embedding loader diagnostic failed")
+
+        return {
+            "status": "failed",
+            "model_path": settings.embedding_model,
+            "model_loaded": False,
+            "error": "Embedding model loading failed. Check CloudWatch logs."
+        }
 # --------------------------------------------------
 # 3. Health Check Endpoint
 # --------------------------------------------------
